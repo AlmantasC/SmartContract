@@ -18,7 +18,10 @@ app.innerHTML = `
 		<p class="eyebrow">Ethereum marketplace</p>
 		<h1>Escrow order</h1>
 	  </div>
-	  <button id="connectButton" class="primary">Connect MetaMask</button>
+	  <div class="topbar-actions">
+		<button id="networkButton" class="secondary">Add Hardhat Local</button>
+		<button id="connectButton" class="primary">Connect MetaMask</button>
+	  </div>
 	</header>
 
 	<section class="network-grid">
@@ -71,7 +74,7 @@ app.innerHTML = `
 `;
 
 const elements = Object.fromEntries([
-  "connectButton", "account", "network", "contractAddress", "message", "statusBadge",
+  "connectButton", "networkButton", "account", "network", "contractAddress", "message", "statusBadge",
   "product", "price", "seller", "buyer", "courier", "withdrawn", "refreshButton",
   "addressInput", "loadButton", "purchaseButton", "cancelButton", "courierInput",
   "confirmButton", "transitButton", "deliveryButton", "withdrawButton"
@@ -195,6 +198,30 @@ function readError(error) {
   return error?.reason || error?.shortMessage || error?.info?.error?.message || error?.message || "Unknown error";
 }
 
+async function addHardhatNetwork() {
+  if (!window.ethereum) {
+    setMessage("MetaMask is not installed.", "error");
+    return;
+  }
+
+  try {
+    await window.ethereum.request({
+      method: "wallet_addEthereumChain",
+      params: [{
+        chainId: "0x7a69",
+        chainName: "Hardhat Local",
+        nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+        rpcUrls: ["http://127.0.0.1:8545"],
+      }],
+    });
+    setMessage("Hardhat Local was added and selected in MetaMask.", "success");
+    if (provider) await updateNetwork();
+  } catch (error) {
+    setMessage(readError(error), "error");
+  }
+}
+
+elements.networkButton.addEventListener("click", addHardhatNetwork);
 elements.connectButton.addEventListener("click", connect);
 elements.loadButton.addEventListener("click", loadContract);
 elements.refreshButton.addEventListener("click", refreshOrder);
