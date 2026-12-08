@@ -7,3 +7,4 @@ coverage.json
 *.log
 .vs/
 .vscode/
+dist/
