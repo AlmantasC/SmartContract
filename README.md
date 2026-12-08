@@ -126,3 +126,93 @@ Testavimo rinkinyje patikrinama:
 - kurjerio veikimas prieš paskyrimą;
 - mokėjimo atsiėmimo pakartojimas;
 - pakartotas pirkimas.
+
+## v0.2 – DApp ir MetaMask
+
+V0.2 prideda vietinę interneto sąsają, kuri skaitauja sutarties būseną ir vykdo visas pagrindinio proceso bei atšaukimo transakcijas per MetaMask.
+
+### DApp funkcijos
+
+- MetaMask paskyros prijungimas ir aktyvios paskyros rodymas.
+- Vietinio Hardhat tinklo `31337` tikrinimas ir aiškus įspėjimas kitam tinklui.
+- Sutarties adresas iš `frontend/src/deployment.json`, o ABI iš `frontend/src/abi.json`.
+- Prekės, kainos, pirkėjo, pardavėjo, kurjerio ir būsenos skaitymas iš sutarties.
+- Pirkimo, atšaukimo, užsakymo patvirtinimo su kurjeriu, siuntimo, gavimo patvirtinimo ir mokėjimo atsiėmimo mygtukai.
+- Laukiamos ir patvirtintos transakcijos, piniginės atmetimo/prašymo klaidų bei paskyros/tinklo pokyčių apdorojimas.
+
+### GUI ir sutarties funkcijų susiejimas
+
+| GUI veiksmas | Sutarties funkcija |
+|---|---|
+| Purchase | `purchase()` |
+| Cancel & refund | `cancelOrder()` |
+| Confirm order & assign courier | `confirmOrder(address)` |
+| Mark in transit | `markInTransit()` |
+| Confirm delivery | `confirmDelivery()` |
+| Withdraw payment | `withdrawPayment()` |
+| Order details refresh | `getOrder()` |
+
+### Paleisti v0.2 iš naujo
+
+1. Įdiekite priklausomybes:
+
+```powershell
+npm install
+```
+
+2. Paleiskite vietinį Ethereum tinklą:
+
+```powershell
+npm run node
+```
+
+3. Naujame terminale įdiekite sutartį ir atnaujinkite DApp adresą bei ABI:
+
+```powershell
+npm run compile
+npm run deploy:localhost
+```
+
+4. Paleiskite DApp:
+
+```powershell
+npm run dev
+```
+
+Atverkite `http://127.0.0.1:5173/`.
+
+MetaMask turi būti prijungtas prie tinklo:
+
+- Network name: `Hardhat Local`
+- RPC URL: `http://127.0.0.1:8545`
+- Chain ID: `31337`
+- Currency symbol: `ETH`
+
+Į MetaMask importuokite Hardhat testines paskyras tik vietiniam demonstravimui. Naudokite:
+
+- `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` kaip pardavėją.
+- `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` kaip pirkėją.
+- `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` kaip kurjerį.
+
+DApp automatiškai užpildo paskutinį diegimo adresą iš `frontend/src/deployment.json`. Paskirties adresą galima keisti ir laukelyje sąsajoje.
+
+### v0.2 rankinis MetaMask testas
+
+Atlikite šiuos patikrinimus:
+
+1. Prisijunkite MetaMask ir įsitikinkite, kad rodomas vietinis tinklas bei paskyros adresas.
+2. Paskyra 1 nupirkite produktą lygiaverte 1 ETH transakcija.
+3. Paskyra 0 patvirtinkite užsakymą ir įveskite paskyros 2 adresą kaip kurjerį.
+4. Paskyra 2 pažymėkite siuntą kaip išsiuntą.
+5. Paskyra 1 patvirtinkite pristatymą.
+6. Paskyra 0 atsiimkite mokėjimą.
+7. Pakeiskite MetaMask paskyrą ir įsitikinkite, kad mygtukai bei paskyros informacija atnaujinami.
+8. Atsisakykite vienos transakcijos MetaMask lange ir įsitikinkite, kad sąsaja rodo suprantamą atšaukimo pranešimą.
+9. Alternatyviai atšaukite užsakymą kaip pirkėjas prieš pardavėjo patvirtinimą ir patikrinkite grąžinimą.
+
+Automatiniai sutarties testai ir v0.1 sėkmės kriterijai lieka aktyvūs:
+
+```powershell
+npm test
+npm run build
+```
