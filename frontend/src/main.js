@@ -18,10 +18,7 @@ app.innerHTML = `
 		<p class="eyebrow">Ethereum marketplace</p>
 		<h1>Escrow order</h1>
 	  </div>
-	  <div class="topbar-actions">
-		<button id="networkButton" class="secondary">Add Hardhat Local</button>
-		<button id="connectButton" class="primary">Connect MetaMask</button>
-	  </div>
+	  <button id="connectButton" class="primary">Connect & open order</button>
 	</header>
 
 	<section class="network-grid">
@@ -48,11 +45,6 @@ app.innerHTML = `
 
 	  <article class="card actions">
 		<h2>Actions</h2>
-		<label>Contract address
-		  <input id="addressInput" placeholder="0x..." />
-		</label>
-		<button id="loadButton" class="secondary full">Load contract</button>
-
 		<div class="action-group">
 		  <button id="purchaseButton" class="primary full" disabled>Purchase</button>
 		  <button id="cancelButton" class="danger full" disabled>Cancel & refund</button>
@@ -74,13 +66,11 @@ app.innerHTML = `
 `;
 
 const elements = Object.fromEntries([
-  "connectButton", "networkButton", "account", "network", "contractAddress", "message", "statusBadge",
+  "connectButton", "account", "network", "contractAddress", "message", "statusBadge",
   "product", "price", "seller", "buyer", "courier", "withdrawn", "refreshButton",
-  "addressInput", "loadButton", "purchaseButton", "cancelButton", "courierInput",
+  "purchaseButton", "cancelButton", "courierInput",
   "confirmButton", "transitButton", "deliveryButton", "withdrawButton"
 ].map((id) => [id, document.getElementById(id)]));
-
-elements.addressInput.value = localStorage.getItem("contractAddress") || savedDeployment.address;
 
 function setMessage(text, kind = "") {
   elements.message.textContent = text;
@@ -104,7 +94,8 @@ async function connect() {
   }
 
   try {
-	setMessage("Waiting for MetaMask connection...");
+	setMessage("Connecting to Hardhat Local...");
+	await selectHardhatNetwork();
 	provider = new BrowserProvider(window.ethereum);
 	const accounts = await provider.send("eth_requestAccounts", []);
 	signer = await provider.getSigner();
@@ -128,18 +119,17 @@ async function updateNetwork() {
 }
 
 async function loadContract() {
-  const address = elements.addressInput.value.trim();
-  if (!isAddress(address)) {
-	setMessage("Enter a valid contract address.", "error");
+  const address = savedDeployment.address;
+  if (!isAddress(address) || address === "0x0000000000000000000000000000000000000000") {
+	setMessage("Deploy the contract locally first: npm run deploy:localhost", "error");
 	return;
   }
   if (!provider) {
-	setMessage("Connect MetaMask first.", "error");
+	setMessage("Connect your wallet first.", "error");
 	return;
   }
 
   contract = new Contract(address, abi, signer || provider);
-  localStorage.setItem("contractAddress", address);
   elements.contractAddress.textContent = shortAddress(address);
   await refreshOrder();
 }
@@ -198,32 +188,25 @@ function readError(error) {
   return error?.reason || error?.shortMessage || error?.info?.error?.message || error?.message || "Unknown error";
 }
 
-async function addHardhatNetwork() {
-  if (!window.ethereum) {
-    setMessage("MetaMask is not installed.", "error");
-    return;
-  }
-
+async function selectHardhatNetwork() {
+  const chainId = "0x7a69";
   try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
+  } catch (error) {
+    if (error.code !== 4902) throw error;
     await window.ethereum.request({
       method: "wallet_addEthereumChain",
       params: [{
-        chainId: "0x7a69",
+        chainId,
         chainName: "Hardhat Local",
         nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
         rpcUrls: ["http://127.0.0.1:8545"],
       }],
     });
-    setMessage("Hardhat Local was added and selected in MetaMask.", "success");
-    if (provider) await updateNetwork();
-  } catch (error) {
-    setMessage(readError(error), "error");
   }
 }
 
-elements.networkButton.addEventListener("click", addHardhatNetwork);
 elements.connectButton.addEventListener("click", connect);
-elements.loadButton.addEventListener("click", loadContract);
 elements.refreshButton.addEventListener("click", refreshOrder);
 elements.purchaseButton.addEventListener("click", () => execute(async () => {
   const price = await contract.price();
@@ -255,5 +238,13 @@ if (window.ethereum) {
 	});
 	else setMessage("MetaMask account disconnected.");
   });
-  window.ethereum.on("chainChanged", () => window.location.reload());
+  window.ethereum.on("chainChanged", async () => {
+    provider = new BrowserProvider(window.ethereum);
+    if (account) {
+      signer = await provider.getSigner();
+      if (contract) contract = contract.connect(signer);
+    }
+    await updateNetwork();
+    if (contract) await refreshOrder();
+  });
 }

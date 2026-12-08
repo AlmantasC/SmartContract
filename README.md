@@ -179,9 +179,9 @@ npm run deploy:localhost
 npm run dev
 ```
 
-Atverkite `http://127.0.0.1:5173/`.
+Atverkite `http://127.0.0.1:5173/` ir spauskite **Connect & open order**. DApp automatiškai paprašys MetaMask pridėti arba pasirinkti vietinį tinklą, prisijungti paskyra ir atverti įdiegtą užsakymą.
 
-MetaMask turi būti prijungtas prie tinklo:
+MetaMask vietinio tinklo parametrai (jei konfigūruojate rankiniu būdu):
 
 - Network name: `Hardhat Local`
 - RPC URL: `http://127.0.0.1:8545`
@@ -194,7 +194,7 @@ MetaMask turi būti prijungtas prie tinklo:
 - `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` kaip pirkėją.
 - `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` kaip kurjerį.
 
-DApp automatiškai užpildo paskutinį diegimo adresą iš `frontend/src/deployment.json`. Paskirties adresą galima keisti ir laukelyje sąsajoje.
+DApp automatiškai naudoja adresą iš `frontend/src/deployment.json`; diegiant iš naujo `npm run deploy:localhost` atnaujina adresą ir ABI.
 
 ### v0.2 rankinis MetaMask testas
 
