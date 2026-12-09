@@ -250,10 +250,6 @@ Automatinio RPC ar transakcijos pakartojimo nepridėjau: neaiškios baigties atv
 
 Pagrindinių aštuonių testų scenarijai išlaikyti palyginami, o papildomi testai yra v0.3 išplėtimas. Vienoje švarioje Hardhat aplinkoje po pakeitimų: `npm test` – **13 passing**, `npm run build` – sėkmingas.
 
-### Rankinis MetaMask patikrinimas
-
-Automatinis build ir sutarties testai nepakeičia naršyklės MetaMask patikrinimo. Prieš galutinį pateikimą rankiniu būdu patikrinkite:
-
 1. Atmesti MetaMask transakcijos patvirtinimą – turi būti parodyta, kad naudotojas atmetė užklausą, o ne sėkmė.
 2. Pakeisti aktyvią paskyrą – rodomas adresas ir leidžiami mygtukai turi atitikti naują rolę.
 3. Sustabdyti vietinį Hardhat node ir atnaujinti duomenis – turi būti parodytas RPC neprieinamumo paaiškinimas, o veiksmai išjungiami.
