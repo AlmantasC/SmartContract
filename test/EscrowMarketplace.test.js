@@ -168,7 +168,7 @@ describe("EscrowMarketplace", function () {
   });
 
   it("does not allow a cancelled order to be resumed", async function () {
-	const { market, buyer, seller, courier, price } = await deployFixture();
+	const { market, buyer, courier, price } = await deployFixture();
 	await market.connect(buyer).purchase({ value: price });
 	await market.connect(buyer).cancelOrder();
 

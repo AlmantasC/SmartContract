@@ -129,7 +129,7 @@ Testavimo rinkinyje patikrinama:
 
 ## v0.2 – DApp ir MetaMask
 
-V0.2 prideda vietinę interneto sąsają, kuri skaitauja sutarties būseną ir vykdo visas pagrindinio proceso bei atšaukimo transakcijas per MetaMask.
+V0.2 prideda vietinę interneto sąsają, kuri skaito sutarties būseną ir vykdo visas pagrindinio proceso bei atšaukimo transakcijas per MetaMask.
 
 ### DApp funkcijos
 
@@ -216,3 +216,45 @@ Automatiniai sutarties testai ir v0.1 sėkmės kriterijai lieka aktyvūs:
 npm test
 npm run build
 ```
+
+## v0.3 – DI peržiūra ir patobulinimai
+
+V0.3 pradėta nuo išsaugotos `v0.2` žymos atskiroje `v0.3` šakoje. Palyginimui naudotas tas pats Hardhat testų rinkinys ir tie patys testų pradiniai nustatymai: kiekvienas testas diegia naują sutartį, o kaina, rolės ir vietinis tinklas nekinta.
+
+### DI peržiūros žurnalas
+
+Naudotas įrankis: **ChatGPT (OpenAI, GPT-6 Luna)**.
+
+Peržiūros užklausų santrauka:
+
+1. „Peržiūrėk escrow sutarties testus: rask trūkstamus dalyvių teisių, veiksmų sekos ir lėšų apskaitos neigiamus atvejus. Siūlyk testus, kurie įrodo, kad po atmestos transakcijos būsena ir sutarties balansas nepakinta.“
+2. „Peržiūrėk MetaMask DApp paskyros/tinklo įvykius ir transakcijų klaidų apdorojimą. Nurodyk, kaip aiškiai atskirti vartotojo atmetimą, netinkamą tinklą ir nepasiekiamą vietinį RPC bei saugiai išjungti veiksmus, kai grandinės duomenų negalima patikrinti.“
+
+Pritaikyti patobulinimai:
+
+- Pridėti penki testai, apimantys pardavėjo pirkimą, netinkamo kurjerio paskyrimą, svetimo pristatymo patvirtinimą, kurjerio bandymą atsiimti pardavėjo mokėjimą ir atšaukto užsakymo tęsimą.
+- Neigiamuose testuose papildomai tikrinama proceso būsena ir escrow balansas, todėl įrodyta, kad atmetimas neperkelia lėšų ir nekeičia proceso.
+- DApp aiškiau praneša apie MetaMask užklausos atmetimą, jau vykdomą MetaMask užklausą, atjungtą piniginę, netinkamą tinklą ir nepasiekiamą Hardhat RPC.
+- Pakeitus MetaMask paskyrą ar tinklą, DApp atnaujina signer, tinklo būseną ir veiksmų prieinamumą. Jei RPC ar sutarties būsenos nuskaitymas nepavyksta, būseną keičiantys mygtukai išjungiami.
+
+Automatinio RPC ar transakcijos pakartojimo nepridėjau: neaiškios baigties atveju pakartojimas galėtų suklaidinti naudotoją arba pakartoti būseną keičiančią operaciją. Vietoj to sąsaja paaiškina, kaip atkurti ryšį, ir leidžia naudotojui pačiam nuspręsti, ar bandyti dar kartą.
+
+### v0.2 ir v0.3 palyginimas
+
+| Sritis | v0.2 (išsaugota žyma) | v0.3 |
+|---|---|---|
+| Sutarties testai | 8 testai; sėkminga eiga, pirkimas, atšaukimas, bazinės teisės ir pakartotinis išmokėjimas | Tie patys pagrindiniai scenarijai ir 5 nauji neleistinų veiksmų / apskaitos testai; 13/13 praeina |
+| Atmestos operacijos | Dalis testų tikrino būseną | Nauji testai tikrina ir būseną, ir likusį escrow balansą |
+| MetaMask klaidos | Bendras klaidos tekstas; paskyros/tinklo pokyčių apdorojimas | Suprantamos klaidos pagal priežastį, atnaujinamas signer, išjungiami veiksmai, kai grandinė nepasiekiama |
+| Sutarties logika | Pradinė verslo logika | Solidity logika nepakeista: peržiūra nerado pagrindo keisti esamų perėjimų, o trūkusi apsauga patikrinta papildomais testais |
+
+Pagrindinių aštuonių testų scenarijai išlaikyti palyginami, o papildomi testai yra v0.3 išplėtimas. Vienoje švarioje Hardhat aplinkoje po pakeitimų: `npm test` – **13 passing**, `npm run build` – sėkmingas.
+
+### Rankinis MetaMask patikrinimas
+
+Automatinis build ir sutarties testai nepakeičia naršyklės MetaMask patikrinimo. Prieš galutinį pateikimą rankiniu būdu patikrinkite:
+
+1. Atmesti MetaMask transakcijos patvirtinimą – turi būti parodyta, kad naudotojas atmetė užklausą, o ne sėkmė.
+2. Pakeisti aktyvią paskyrą – rodomas adresas ir leidžiami mygtukai turi atitikti naują rolę.
+3. Sustabdyti vietinį Hardhat node ir atnaujinti duomenis – turi būti parodytas RPC neprieinamumo paaiškinimas, o veiksmai išjungiami.
+4. Grąžinti tinkamą `Hardhat Local (31337)` tinklą ir node, tada atnaujinti duomenis.
