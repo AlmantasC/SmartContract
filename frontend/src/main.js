@@ -77,6 +77,12 @@ function setMessage(text, kind = "") {
   elements.message.className = `message ${kind}`.trim();
 }
 
+function disableActions() {
+  for (const id of ["purchaseButton", "cancelButton", "confirmButton", "transitButton", "deliveryButton", "withdrawButton"]) {
+    elements[id].disabled = true;
+  }
+}
+
 function shortAddress(value) {
   return value && value !== "0x0000000000000000000000000000000000000000"
 	? `${value.slice(0, 6)}...${value.slice(-4)}`
@@ -103,6 +109,7 @@ async function connect() {
 	await updateNetwork();
 	await loadContract();
   } catch (error) {
+	if (isRpcUnavailable(error)) elements.network.textContent = "Local RPC unavailable";
 	setMessage(readError(error), "error");
   }
 }
@@ -135,8 +142,15 @@ async function loadContract() {
 }
 
 async function refreshOrder() {
-  if (!contract) return;
+  if (!contract || !provider) return;
   try {
+	const network = await provider.getNetwork();
+	if (Number(network.chainId) !== savedDeployment.chainId) {
+	  disableActions();
+	  setMessage("Wrong network. Connect to Hardhat Local (chain ID 31337).", "warning");
+	  return;
+	}
+
 	const result = await contract.getOrder();
 	const status = Number(result.orderStatus);
 
@@ -148,27 +162,27 @@ async function refreshOrder() {
 	elements.withdrawn.textContent = result.withdrawn ? "Yes" : "No";
 	elements.statusBadge.textContent = STATUS_NAMES[status] || `Unknown (${status})`;
 
-	const network = await provider.getNetwork();
-	const wrongNetwork = Number(network.chainId) !== savedDeployment.chainId;
 	const isSeller = sameAddress(account, result.sellerAddress);
 	const isBuyer = sameAddress(account, result.buyerAddress);
 	const isCourier = sameAddress(account, result.courierAddress);
 
-	elements.purchaseButton.disabled = wrongNetwork || !account || status !== 0;
-	elements.cancelButton.disabled = wrongNetwork || !isBuyer || status !== 1;
-	elements.confirmButton.disabled = wrongNetwork || !isSeller || status !== 1;
-	elements.transitButton.disabled = wrongNetwork || !isCourier || status !== 2;
-	elements.deliveryButton.disabled = wrongNetwork || !isBuyer || status !== 3;
-	elements.withdrawButton.disabled = wrongNetwork || !isSeller || status !== 4 || result.withdrawn;
+	elements.purchaseButton.disabled = !account || status !== 0;
+	elements.cancelButton.disabled = !isBuyer || status !== 1;
+	elements.confirmButton.disabled = !isSeller || status !== 1;
+	elements.transitButton.disabled = !isCourier || status !== 2;
+	elements.deliveryButton.disabled = !isBuyer || status !== 3;
+	elements.withdrawButton.disabled = !isSeller || status !== 4 || result.withdrawn;
 	setMessage("Order data refreshed.", "success");
   } catch (error) {
+	disableActions();
+	if (isRpcUnavailable(error)) elements.network.textContent = "Local RPC unavailable";
 	setMessage(readError(error), "error");
   }
 }
 
 async function execute(action) {
   if (!contract) {
-	setMessage("Load a contract first.", "error");
+	setMessage("Connect your wallet to open the deployed order first.", "error");
 	return;
   }
 
@@ -180,12 +194,41 @@ async function execute(action) {
 	setMessage("Transaction confirmed. Updating order data...", "success");
 	await refreshOrder();
   } catch (error) {
+	if (isRpcUnavailable(error)) {
+	  disableActions();
+	  elements.network.textContent = "Local RPC unavailable";
+	}
 	setMessage(readError(error), "error");
   }
 }
 
+function isRpcUnavailable(error) {
+  const message = [
+	error?.message,
+	error?.shortMessage,
+	error?.info?.error?.message,
+	error?.error?.message,
+	error?.cause?.message,
+  ].filter(Boolean).join(" ").toLowerCase();
+  return /failed to fetch|network error|could not detect network|econnrefused|connection refused|could not connect|timed? out/.test(message);
+}
+
 function readError(error) {
-  return error?.reason || error?.shortMessage || error?.info?.error?.message || error?.message || "Unknown error";
+  const code = error?.code ?? error?.info?.error?.code ?? error?.error?.code;
+  if (code === 4001 || code === "ACTION_REJECTED") {
+    return "Request rejected in MetaMask. No transaction was sent.";
+  }
+  if (code === -32002) {
+    return "A MetaMask request is already pending. Open MetaMask and finish or cancel it.";
+  }
+  if (code === 4900 || code === 4901) {
+    return "MetaMask is disconnected from this network. Reconnect the wallet and try again.";
+  }
+  if (isRpcUnavailable(error)) {
+    return "Cannot reach Hardhat Local at 127.0.0.1:8545. Start the local node with npm run node and keep it running.";
+  }
+  if (error?.reason) return `Contract rejected the action: ${error.reason}`;
+  return error?.shortMessage || error?.info?.error?.message || error?.message || "Unexpected error. Check MetaMask and the local node.";
 }
 
 async function selectHardhatNetwork() {
@@ -225,26 +268,39 @@ elements.transitButton.addEventListener("click", () => execute(() => contract.ma
 elements.deliveryButton.addEventListener("click", () => execute(() => contract.confirmDelivery()));
 elements.withdrawButton.addEventListener("click", () => execute(() => contract.withdrawPayment()));
 
+async function handleAccountsChanged(accounts) {
+  account = accounts[0] || null;
+  elements.account.textContent = account ? shortAddress(account) : "Not connected";
+  if (!provider) return;
+
+  try {
+	signer = account ? await provider.getSigner() : null;
+	if (contract) contract = contract.connect(signer || provider);
+	await updateNetwork();
+	if (contract) await refreshOrder();
+	if (!account) setMessage("Wallet disconnected. Connect MetaMask to continue.", "warning");
+  } catch (error) {
+	disableActions();
+	if (isRpcUnavailable(error)) elements.network.textContent = "Local RPC unavailable";
+	setMessage(readError(error), "error");
+  }
+}
+
+async function handleChainChanged() {
+  try {
+	provider = new BrowserProvider(window.ethereum);
+	signer = account ? await provider.getSigner() : null;
+	if (contract) contract = contract.connect(signer || provider);
+	await updateNetwork();
+	if (contract) await refreshOrder();
+  } catch (error) {
+	disableActions();
+	if (isRpcUnavailable(error)) elements.network.textContent = "Local RPC unavailable";
+	setMessage(readError(error), "error");
+  }
+}
+
 if (window.ethereum) {
-  window.ethereum.on("accountsChanged", (accounts) => {
-	account = accounts[0] || null;
-	elements.account.textContent = account ? shortAddress(account) : "Not connected";
-	if (account) provider.getSigner().then((nextSigner) => {
-	  signer = nextSigner;
-	  if (contract) {
-		contract = contract.connect(nextSigner);
-		refreshOrder();
-	  }
-	});
-	else setMessage("MetaMask account disconnected.");
-  });
-  window.ethereum.on("chainChanged", async () => {
-    provider = new BrowserProvider(window.ethereum);
-    if (account) {
-      signer = await provider.getSigner();
-      if (contract) contract = contract.connect(signer);
-    }
-    await updateNetwork();
-    if (contract) await refreshOrder();
-  });
+  window.ethereum.on("accountsChanged", (accounts) => handleAccountsChanged(accounts));
+  window.ethereum.on("chainChanged", handleChainChanged);
 }

@@ -26,6 +26,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 
 .message { min-height: 46px; margin: 14px 0; border-radius: 10px; padding: 13px 16px; background: #eaf0f7; color: #42526a; }
 .message.success { background: #e8f7ee; color: #087443; }
+.message.warning { background: #fff6e5; color: #8a4b00; }
 .message.error { background: #fff0ed; color: #b42318; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr); gap: 16px; }
